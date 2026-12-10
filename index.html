@@ -274,7 +274,7 @@
       /* slip */
       .slip-wrap {
         display: grid;
-        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
         gap: 36px;
         align-items: start;
       }
@@ -302,7 +302,7 @@
         font-size: 20px;
       }
       .scroll {
-        overflow-x: auto;
+        overflow: visible;
       }
       table {
         border-collapse: collapse;
@@ -311,7 +311,7 @@
       }
       th,
       td {
-        padding: 10px 12px;
+        padding: 10px 10px;
         text-align: left;
         border-bottom: 1px solid var(--rule);
         vertical-align: top;
@@ -333,7 +333,6 @@
         font-weight: 600;
         padding: 2px 8px;
         border-radius: 3px;
-        white-space: nowrap;
       }
       .b-ok {
         color: var(--ok);
@@ -654,18 +653,18 @@
               </thead>
               <tbody>
                 <tr>
-                  <td>Paracetamol 500 mg tablet</td>
-                  <td>B-2026-04, Jun 2027</td>
-                  <td class="n">200</td>
-                  <td class="n">200</td>
-                  <td><span class="badge b-ok">Matched</span></td>
+                  <td data-l="Product">Paracetamol 500 mg tablet</td>
+                  <td data-l="Batch / expiry">B-2026-04, Jun 2027</td>
+                  <td class="n" data-l="Ordered">200</td>
+                  <td class="n" data-l="Received">200</td>
+                  <td data-l="Result"><span class="badge b-ok">Matched</span></td>
                 </tr>
                 <tr>
-                  <td>Amoxicillin 250 mg capsule</td>
-                  <td>A-2026-11, Mar 2027</td>
-                  <td class="n">100</td>
-                  <td class="n">90</td>
-                  <td><span class="badge b-warn">Mismatch, 10 short</span></td>
+                  <td data-l="Product">Amoxicillin 250 mg capsule</td>
+                  <td data-l="Batch / expiry">A-2026-11, Mar 2027</td>
+                  <td class="n" data-l="Ordered">100</td>
+                  <td class="n" data-l="Received">90</td>
+                  <td data-l="Result"><span class="badge b-warn">Mismatch, 10 short</span></td>
                 </tr>
               </tbody>
             </table>

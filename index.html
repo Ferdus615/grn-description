@@ -1,0 +1,934 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>GRN explained simply</title>
+    <meta
+      name="claude:search"
+      content="A plain-language guide to the Goods Received Note (GRN) in a pharmacy management system: what it is, what problems it solves, and how a delivery goes from purchase order to stock on the shelf. Includes a journey diagram, a worked example of ordered versus received quantities, the checks the system makes, special cases and a glossary. Reads like an internal explainer or onboarding handout for non-technical staff."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* VOICE work: a calm document for non-technical pharmacy staff and managers
+   IDEA the printed receiving slip a store clerk signs when the delivery van leaves
+   PICTURE the delivery's journey as one route of five stops, a parcel travelling along it
+   COLOUR white ground, ink #121212, red #e3120b accent, slate #2e6f8e support, pale #e3ecf0 panels; night #10191e
+   TYPE Source Serif 4 600 display + Inter text
+   LAYOUT title and answer across the top, route full width beneath; on phones the route turns vertical */
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#ffffff, #10191e);
+        --ink: light-dark(#121212, #e9eef0);
+        --mute: light-dark(#4a5459, #a9b6bc);
+        --red: light-dark(#e3120b, #ff5a4f);
+        --slate: light-dark(#2e6f8e, #7cc0de);
+        --panel: light-dark(#e3ecf0, #18262d);
+        --rule: light-dark(#cfd8dc, #2b3a41);
+        --ok: light-dark(#1d7a46, #5fd08f);
+        --warn: light-dark(#a35a00, #f0b25a);
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html {
+        scroll-padding-top: 72px;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16.5px/1.6 Inter,
+          system-ui,
+          sans-serif;
+        overflow-x: clip;
+      }
+      .band {
+        padding-block: clamp(28px, 4vw, 56px);
+        padding-left: max(5vw, 16px);
+        padding-right: max(5vw, 16px);
+      }
+      .wrap {
+        max-width: 1140px;
+        margin: 0 auto;
+      }
+      .tab {
+        display: inline-block;
+        background: var(--red);
+        color: #fff;
+        font-weight: 600;
+        font-size: 14px;
+        padding: 4px 12px;
+        margin-bottom: 18px;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: "Source Serif 4", Georgia, serif;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+        text-wrap: balance;
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(34px, 5vw, 50px);
+        max-width: 20ch;
+      }
+      h2 {
+        font-size: clamp(24px, 3vw, 32px);
+        margin-bottom: 14px;
+      }
+      h3 {
+        font-size: 20px;
+        margin-bottom: 6px;
+      }
+      p {
+        margin: 0 0 12px;
+        max-width: 68ch;
+      }
+      .lede {
+        font-size: 19px;
+        max-width: 62ch;
+        margin-top: 16px;
+      }
+      .lede b {
+        color: var(--red);
+      }
+      .top {
+        border-bottom: 1px solid var(--rule);
+      }
+      .nav {
+        display: flex;
+        gap: 6px 18px;
+        flex-wrap: wrap;
+        font-size: 14px;
+        padding-block: 12px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .nav a {
+        color: var(--slate);
+        text-decoration: none;
+        font-weight: 500;
+      }
+      .nav a:hover {
+        text-decoration: underline;
+      }
+      /* route */
+      .route {
+        background: var(--panel);
+      }
+      .stops {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 18px;
+        margin-top: 8px;
+      }
+      .line {
+        position: absolute;
+        left: 10%;
+        right: 10%;
+        top: 34px;
+        height: 4px;
+        background: var(--slate);
+        border-radius: 2px;
+      }
+      .parcel {
+        position: absolute;
+        top: -14px;
+        left: 0;
+        width: 30px;
+        height: 30px;
+        animation: go 9s ease-in-out infinite;
+      }
+      @keyframes go {
+        0% {
+          left: 0;
+        }
+        20% {
+          left: 22%;
+        }
+        40% {
+          left: 47%;
+        }
+        60% {
+          left: 72%;
+        }
+        80%,
+        100% {
+          left: calc(100% - 30px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .parcel {
+          animation: none;
+          left: calc(50% - 15px);
+        }
+      }
+      .stop {
+        position: relative;
+        text-align: center;
+      }
+      .dot {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        margin: 0 auto 12px;
+        background: var(--bg);
+        border: 4px solid var(--slate);
+        display: grid;
+        place-items: center;
+      }
+      .stop.key .dot {
+        border-color: var(--red);
+      }
+      .dot svg {
+        width: 34px;
+        height: 34px;
+        fill: none;
+        stroke: var(--ink);
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .stop b {
+        display: block;
+        font-size: 16px;
+        margin-bottom: 4px;
+      }
+      .stop span {
+        display: block;
+        font-size: 14px;
+        color: var(--mute);
+        line-height: 1.45;
+      }
+      .stop .who {
+        margin-top: 6px;
+        font-size: 13px;
+        color: var(--slate);
+        font-weight: 600;
+      }
+      .stop.key b {
+        color: var(--red);
+      }
+      @media (max-width: 760px) {
+        .stops {
+          grid-template-columns: 1fr;
+          gap: 0;
+        }
+        .line {
+          left: 34px;
+          right: auto;
+          top: 30px;
+          bottom: 30px;
+          width: 4px;
+          height: auto;
+        }
+        .parcel {
+          display: none;
+        }
+        .stop {
+          display: grid;
+          grid-template-columns: 72px 1fr;
+          gap: 0 16px;
+          text-align: left;
+          padding-bottom: 18px;
+        }
+        .dot {
+          margin: 0;
+          grid-row: span 3;
+        }
+      }
+      /* problems */
+      .cols {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+        gap: 0 40px;
+      }
+      .prob {
+        border-top: 2px solid var(--ink);
+        padding: 14px 0 18px;
+      }
+      .prob p {
+        font-size: 15.5px;
+        margin: 0;
+      }
+      .prob .fix {
+        color: var(--slate);
+        font-weight: 600;
+        margin-top: 8px;
+      }
+      /* slip */
+      .slip-wrap {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+        gap: 36px;
+        align-items: start;
+      }
+      @media (max-width: 860px) {
+        .slip-wrap {
+          grid-template-columns: 1fr;
+        }
+      }
+      .slip {
+        border: 1px solid var(--rule);
+        background: var(--bg);
+        box-shadow: 0 2px 0 var(--rule);
+      }
+      .slip header {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        padding: 14px 18px;
+        border-bottom: 2px dashed var(--rule);
+        font-size: 14px;
+      }
+      .slip header strong {
+        font-family: "Source Serif 4", Georgia, serif;
+        font-size: 20px;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14.5px;
+      }
+      th,
+      td {
+        padding: 10px 12px;
+        text-align: left;
+        border-bottom: 1px solid var(--rule);
+        vertical-align: top;
+      }
+      th {
+        font-weight: 600;
+        font-size: 13px;
+        color: var(--mute);
+      }
+      td.n,
+      th.n {
+        text-align: right;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .badge {
+        display: inline-block;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 3px;
+        white-space: nowrap;
+      }
+      .b-ok {
+        color: var(--ok);
+        background: color-mix(in srgb, var(--ok) 14%, transparent);
+      }
+      .b-warn {
+        color: var(--warn);
+        background: color-mix(in srgb, var(--warn) 16%, transparent);
+      }
+      .note {
+        font-size: 13px;
+        color: var(--mute);
+        padding: 10px 18px;
+      }
+      /* checks */
+      .checks {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+        gap: 14px;
+      }
+      .check {
+        background: var(--panel);
+        padding: 16px 18px;
+      }
+      .check p {
+        font-size: 15px;
+        margin: 0;
+      }
+      /* after */
+      .after {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+        gap: 0 28px;
+      }
+      .after div {
+        border-left: 3px solid var(--slate);
+        padding: 4px 0 14px 14px;
+        margin-bottom: 12px;
+      }
+      .after p {
+        font-size: 15px;
+        margin: 0;
+      }
+      .panel {
+        background: var(--panel);
+      }
+      dl {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        gap: 10px 24px;
+        margin: 0;
+      }
+      dt {
+        font-weight: 600;
+      }
+      dd {
+        margin: 0;
+        color: var(--mute);
+      }
+      @media (max-width: 600px) {
+        .stack thead {
+          display: none;
+        }
+        .stack tr {
+          display: grid;
+          padding-block: 8px;
+          border-bottom: 1px solid var(--rule);
+        }
+        .stack td {
+          display: flex;
+          justify-content: space-between;
+          gap: 12px;
+          border: 0;
+          padding: 3px 0;
+          text-align: right;
+        }
+        .stack td::before {
+          content: attr(data-l);
+          color: var(--mute);
+          font-weight: 600;
+          text-align: left;
+        }
+      }
+      @media (max-width: 600px) {
+        dl {
+          grid-template-columns: 1fr;
+          gap: 2px;
+        }
+        dd {
+          margin-bottom: 10px;
+        }
+        table {
+          font-size: 13px;
+        }
+        th,
+        td {
+          padding: 8px 6px;
+        }
+      }
+      .foot {
+        font-size: 13px;
+        color: var(--mute);
+        border-top: 1px solid var(--rule);
+      }
+    </style>
+  </head>
+  <body>
+    <section class="band top">
+      <div class="wrap">
+        <span class="tab">Purchasing, in plain words</span>
+        <h1>GRN: the pharmacy's proof of what actually arrived</h1>
+        <p class="lede">
+          A <b>Goods Received Note (GRN)</b> is the record you make when a
+          supplier's delivery reaches your branch. It writes down exactly what
+          came in the boxes, checks it against what you ordered, and only after
+          a manager approves it does the medicine count as stock you can sell
+          and as money you owe the supplier.
+        </p>
+      </div>
+    </section>
+
+    <nav class="band nav" aria-label="Sections" style="padding-block: 12px">
+      <div class="wrap" style="display: flex; gap: 6px 18px; flex-wrap: wrap">
+        <a href="#journey">The journey</a
+        ><a href="#problems">Problems it solves</a
+        ><a href="#example">An example</a><a href="#checks">Checks it makes</a
+        ><a href="#after">After approval</a><a href="#cases">Special cases</a
+        ><a href="#who">Who does what</a><a href="#words">Words to know</a>
+      </div>
+    </nav>
+
+    <section class="band route" id="journey">
+      <div class="wrap">
+        <h2>From order to shelf, a delivery passes five stops</h2>
+        <div class="stops">
+          <div class="line" aria-hidden="true">
+            <svg class="parcel" viewBox="0 0 30 30">
+              <rect x="3" y="7" width="24" height="19" rx="2" fill="#c8954f" />
+              <rect x="3" y="7" width="24" height="6" fill="#b07d3a" />
+              <rect x="13" y="7" width="4" height="19" fill="#e9d3a8" />
+            </svg>
+          </div>
+          <div class="stop">
+            <div class="dot">
+              <svg viewBox="0 0 24 24">
+                <path d="M6 3h9l4 4v14H6z" />
+                <path d="M9 11h7M9 15h7M9 7h4" />
+              </svg>
+            </div>
+            <b>Order</b
+            ><span
+              >A purchase order (PO) tells the supplier what you want and at
+              what price.</span
+            ><span class="who">Purchasing</span>
+          </div>
+          <div class="stop">
+            <div class="dot">
+              <svg viewBox="0 0 24 24">
+                <path d="M2 7h12v10H2zM14 10h4l3 3v4h-7z" />
+                <circle cx="6" cy="18" r="2" />
+                <circle cx="17" cy="18" r="2" />
+              </svg>
+            </div>
+            <b>Delivery arrives</b
+            ><span
+              >The order waits in the Receiving queue. Late ones are
+              flagged.</span
+            ><span class="who">Branch staff</span>
+          </div>
+          <div class="stop key">
+            <div class="dot">
+              <svg viewBox="0 0 24 24">
+                <path d="M5 3h14v18H5z" />
+                <path d="M8 9l2 2 4-4M8 16h8" />
+              </svg>
+            </div>
+            <b>Record the GRN</b
+            ><span
+              >Count what came, line by line, with batch number, expiry date and
+              the supplier's invoice number.</span
+            ><span class="who">Branch staff</span>
+          </div>
+          <div class="stop key">
+            <div class="dot">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21c1-4 4-6 8-6s7 2 8 6" />
+                <path d="M15 12l2 2 4-4" />
+              </svg>
+            </div>
+            <b>Manager approves</b
+            ><span
+              >A manager reviews the draft, especially any mismatch, then
+              approves or rejects it.</span
+            ><span class="who">Manager or owner</span>
+          </div>
+          <div class="stop">
+            <div class="dot">
+              <svg viewBox="0 0 24 24">
+                <path d="M3 21V9l9-5 9 5v12" />
+                <path d="M7 21v-8h10v8M7 17h10" />
+              </svg>
+            </div>
+            <b>Stock and payment</b
+            ><span
+              >Stock is added to the branch and the amount owed to the supplier
+              is recorded.</span
+            ><span class="who">Automatic</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="problems">
+      <div class="wrap">
+        <h2>
+          Without a GRN, a pharmacy pays for things it can't prove it received
+        </h2>
+        <p>
+          Deliveries are rarely perfect. Boxes are short, a product is swapped,
+          a price has changed, or a batch is close to expiry. A GRN catches
+          these at the door, before they turn into lost money or unsafe stock.
+        </p>
+        <div class="cols">
+          <div class="prob">
+            <h3>Paying for missing goods</h3>
+            <p>The invoice says 100 strips, but only 90 came off the van.</p>
+            <p class="fix">
+              Each line compares ordered with received and flags any gap.
+            </p>
+          </div>
+          <div class="prob">
+            <h3>Stock numbers that don't match the shelf</h3>
+            <p>
+              If stock is typed in by hand later, counts drift and nobody knows
+              why.
+            </p>
+            <p class="fix">
+              Stock goes up only from an approved GRN, by the exact amount
+              received.
+            </p>
+          </div>
+          <div class="prob">
+            <h3>Expired or short-dated medicine</h3>
+            <p>
+              Medicine that expires soon can slip in unnoticed and has to be
+              thrown away.
+            </p>
+            <p class="fix">
+              Every batch carries an expiry date; anything within 7 days is
+              refused.
+            </p>
+          </div>
+          <div class="prob">
+            <h3>No way to trace a recall</h3>
+            <p>
+              When a manufacturer recalls a batch, you must find where it went.
+            </p>
+            <p class="fix">
+              Batch numbers are recorded on arrival, so every unit can be
+              traced.
+            </p>
+          </div>
+          <div class="prob">
+            <h3>Unclear supplier dues</h3>
+            <p>
+              Without a record per delivery, it is hard to know what is still
+              owed and to whom.
+            </p>
+            <p class="fix">
+              Each GRN shows its total, what's paid and what's still due.
+            </p>
+          </div>
+          <div class="prob">
+            <h3>Nobody accountable</h3>
+            <p>"Who received this?" has no answer weeks later.</p>
+            <p class="fix">
+              The GRN records who received it, when, and who approved it.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band panel" id="example">
+      <div class="wrap slip-wrap">
+        <div>
+          <h2>One delivery, one short line</h2>
+          <p>
+            The pharmacy ordered two medicines. Paracetamol arrived in full.
+            Amoxicillin arrived ten short, so that line is marked as a mismatch.
+          </p>
+          <p>
+            The manager and owner are notified. The order stays flagged until
+            the missing 10 arrive in a later delivery, which is added to the
+            same GRN. When the total received equals what was ordered, the flag
+            clears by itself.
+          </p>
+          <p style="font-size: 14px; color: var(--mute)">
+            Example figures for illustration only.
+          </p>
+        </div>
+        <div class="slip">
+          <header>
+            <strong>Goods Received Note</strong
+            ><span>Invoice APX-INV-318 · Apex Pharma</span>
+          </header>
+          <div class="scroll">
+            <table class="stack">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Batch / expiry</th>
+                  <th class="n">Ordered</th>
+                  <th class="n">Received</th>
+                  <th>Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Paracetamol 500 mg tablet</td>
+                  <td>B-2026-04, Jun 2027</td>
+                  <td class="n">200</td>
+                  <td class="n">200</td>
+                  <td><span class="badge b-ok">Matched</span></td>
+                </tr>
+                <tr>
+                  <td>Amoxicillin 250 mg capsule</td>
+                  <td>A-2026-11, Mar 2027</td>
+                  <td class="n">100</td>
+                  <td class="n">90</td>
+                  <td><span class="badge b-warn">Mismatch, 10 short</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">
+            Received by: branch staff · Status: Draft, waiting for a manager
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="checks">
+      <div class="wrap">
+        <h2>
+          The system checks the delivery for you before anything is approved
+        </h2>
+        <div class="checks">
+          <div class="check">
+            <h3>Right quantity</h3>
+            <p>
+              Fewer than ordered, more than ordered, or nothing at all is
+              flagged as a mismatch.
+            </p>
+          </div>
+          <div class="check">
+            <h3>Safe expiry</h3>
+            <p>
+              Every batch needs an expiry date more than 7 days away. Anything
+              due within 90 days gets a warning.
+            </p>
+          </div>
+          <div class="check">
+            <h3>Batch details</h3>
+            <p>
+              Batch number and dates are required for medicines that are tracked
+              by batch.
+            </p>
+          </div>
+          <div class="check">
+            <h3>Sensible selling price</h3>
+            <p>
+              The selling price (MRP) can't be lower than what you paid for the
+              item.
+            </p>
+          </div>
+          <div class="check">
+            <h3>Cold storage</h3>
+            <p>
+              Medicines that need cold storage must go into a fridge whose
+              temperature range suits them.
+            </p>
+          </div>
+          <div class="check">
+            <h3>Nothing left blank</h3>
+            <p>
+              If anything is missing at approval, the screen lists every gap at
+              once so it can be fixed in one go.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band panel" id="after">
+      <div class="wrap">
+        <h2>Approval is the moment the delivery becomes real</h2>
+        <p>
+          While a GRN is a draft, nothing changes. When a manager approves it:
+        </p>
+        <div class="after">
+          <div>
+            <h3>Stock goes up</h3>
+            <p>
+              The received quantities are added to the branch, batch by batch,
+              ready to sell.
+            </p>
+          </div>
+          <div>
+            <h3>Supplier is owed</h3>
+            <p>
+              The amount due is recorded and can be paid now or later from Due
+              Payment.
+            </p>
+          </div>
+          <div>
+            <h3>Prices update</h3>
+            <p>
+              If the pack shows a new MRP, it becomes the product's price at
+              every branch.
+            </p>
+          </div>
+          <div>
+            <h3>Reorder levels update</h3>
+            <p>
+              Any low-stock point or reorder quantity entered on the GRN is
+              saved to the product.
+            </p>
+          </div>
+        </div>
+        <p>
+          If the manager <b>rejects</b> it instead, no stock is added and
+          nothing is owed.
+        </p>
+      </div>
+    </section>
+
+    <section class="band" id="cases">
+      <div class="wrap">
+        <h2>It also handles the messy days</h2>
+        <div class="cols">
+          <div class="prob">
+            <h3>The delivery comes in parts</h3>
+            <p>
+              One order has one GRN. Later deliveries are added to the same GRN
+              until the order is complete.
+            </p>
+          </div>
+          <div class="prob">
+            <h3>No purchase order</h3>
+            <p>
+              Goods bought without a PO can still be received with a GRN that
+              names the supplier and invoice.
+            </p>
+          </div>
+          <div class="prob">
+            <h3>Details aren't to hand yet</h3>
+            <p>
+              Save it as a draft with gaps and finish it later. Drafts with the
+              same invoice number are combined.
+            </p>
+          </div>
+          <div class="prob">
+            <h3>Scanning the invoice</h3>
+            <p>
+              With the paid photo-scan add-on, staff can photograph the invoice
+              (up to 30 pages) and the lines are filled in for review.
+            </p>
+          </div>
+          <div class="prob">
+            <h3>Printing</h3>
+            <p>
+              A printed GRN shows the pharmacy, the receiving branch's address
+              and phone, and who received it.
+            </p>
+          </div>
+          <div class="prob">
+            <h3>Seeing what's owed</h3>
+            <p>
+              The GRN list totals what's been paid and what's still due across
+              all deliveries you're looking at.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band panel" id="who">
+      <div class="wrap">
+        <h2>Who does what</h2>
+        <div class="scroll">
+          <table class="stack">
+            <thead>
+              <tr>
+                <th>Person</th>
+                <th>Their part</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Branch or warehouse staff</td>
+                <td>
+                  Open the order from the Receiving queue, count the delivery
+                  and record the GRN as a draft.
+                </td>
+              </tr>
+              <tr>
+                <td>Manager or owner</td>
+                <td>
+                  Review the draft, look at any mismatches, then approve or
+                  reject. Gets notified when a delivery doesn't match.
+                </td>
+              </tr>
+              <tr>
+                <td>Org admin</td>
+                <td>
+                  Decides which roles may upload invoice photos (off for other
+                  roles by default).
+                </td>
+              </tr>
+              <tr>
+                <td>Accounts</td>
+                <td>
+                  Pays the supplier against the GRN's due amount and sees each
+                  payment in its ledger.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="words">
+      <div class="wrap">
+        <h2>Words to know</h2>
+        <dl>
+          <dt>PO (purchase order)</dt>
+          <dd>What you asked the supplier to send.</dd>
+          <dt>GRN (goods received note)</dt>
+          <dd>What actually arrived, recorded at the door.</dd>
+          <dt>Supplier invoice</dt>
+          <dd>
+            The supplier's bill. Its number is written on the GRN so the two can
+            be matched.
+          </dd>
+          <dt>Batch</dt>
+          <dd>
+            A group of units made together, sharing one batch number and expiry
+            date.
+          </dd>
+          <dt>MRP</dt>
+          <dd>
+            Maximum retail price: the most a customer can be charged, printed on
+            the pack.
+          </dd>
+          <dt>Mismatch</dt>
+          <dd>
+            Any difference between what was ordered and what was received.
+          </dd>
+          <dt>Draft</dt>
+          <dd>Saved but not approved. No stock or money has moved.</dd>
+          <dt>Posted / approved</dt>
+          <dd>
+            Accepted by a manager. Stock is added and the supplier is owed.
+          </dd>
+          <dt>Due</dt>
+          <dd>What is still owed to the supplier for that GRN.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <footer class="band foot">
+      <div class="wrap">
+        Based on the pharmaCare purchasing module as of December 2026. For
+        screen-by-screen steps, see the User Manual, section 6.1.
+      </div>
+    </footer>
+
+    <script>
+      {
+        const mo = new MutationObserver(() => {
+          for (const c of document.querySelectorAll(
+            ".stack td:not([data-l])",
+          )) {
+            let i = 0,
+              p = c;
+            while ((p = p.previousElementSibling)) i += p.colSpan;
+            c.dataset.l =
+              c.closest("table").rows[0].cells[i]?.textContent || "";
+          }
+        });
+        mo.observe(document, { childList: true, subtree: true });
+      }
+    </script>
+  </body>
+</html>
